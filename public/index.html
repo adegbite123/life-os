@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LIFE OS — Mira</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b0d0f; --surface: #111316; --surface2: #181b1f; --border: #22262c;
+    --text: #e8eaed; --muted: #6b7280;
+    --fin: #34d399; --phys: #f97316; --spirit: #a78bfa;
+    --emo: #f472b6; --mental: #38bdf8; --social: #fbbf24; --acad: #e2e8f0;
+    --accent: #34d399;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px; line-height: 1.6; min-height: 100vh; }
+
+  /* LOADING */
+  .loading-overlay {
+    position: fixed; inset: 0; background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; z-index: 999; transition: opacity 0.5s;
+  }
+  .loading-overlay.hidden { opacity: 0; pointer-events: none; }
+  .loading-logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 28px; letter-spacing: 0.08em; }
+  .loading-logo span { color: var(--accent); }
+  .loading-bar { width: 200px; height: 3px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .loading-fill { height: 100%; background: var(--accent); border-radius: 99px; animation: loadprog 2.2s ease forwards; }
+  @keyframes loadprog { from{width:0} to{width:100%} }
+  .loading-text { font-size: 12px; color: var(--muted); font-family: 'Syne', sans-serif; letter-spacing: 0.05em; }
+
+  /* HEADER */
+  header {
+    padding: 28px 40px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  .logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px; letter-spacing: 0.08em; }
+  .logo span { color: var(--accent); }
+  .header-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  #clock { font-size: 12px; color: var(--muted); }
+
+  .sync-status {
+    display: flex; align-items: center; gap: 6px; font-size: 11px;
+    font-family: 'Syne', sans-serif; font-weight: 600; letter-spacing: 0.05em;
+    padding: 5px 10px; border-radius: 99px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--muted); transition: all 0.3s;
+  }
+  .sync-status.syncing { color: var(--social); border-color: var(--social); }
+  .sync-status.synced  { color: var(--fin);    border-color: var(--fin); }
+  .sync-status.error   { color: var(--emo);    border-color: var(--emo); }
+  .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .sync-status.syncing .sync-dot { animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* SETUP BANNER */
+  .setup-banner {
+    margin: 18px 40px 0; padding: 16px 20px;
+    background: rgba(167,139,250,0.07); border: 1px solid rgba(167,139,250,0.22);
+    border-radius: 10px; display: none; align-items: flex-start; gap: 12px;
+  }
+  .setup-banner.visible { display: flex; }
+  .setup-icon { font-size: 18px; flex-shrink: 0; margin-top: 2px; }
+  .setup-text { flex: 1; font-size: 13px; color: var(--text); line-height: 1.55; }
+  .setup-text strong { color: var(--spirit); }
+  .setup-steps { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+  .setup-step { font-size: 12px; color: var(--muted); display: flex; align-items: flex-start; gap: 8px; }
+  .step-num {
+    width: 18px; height: 18px; border-radius: 50%; background: var(--surface2);
+    border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; flex-shrink: 0; font-family: 'Syne', sans-serif; margin-top: 1px;
+  }
+  .setup-action { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .btn-primary {
+    padding: 7px 16px; background: var(--spirit); border: none; border-radius: 6px;
+    color: #000; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 11px;
+    letter-spacing: 0.05em; cursor: pointer; transition: opacity 0.15s;
+  }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-secondary {
+    padding: 7px 16px; background: transparent; border: 1px solid var(--border);
+    border-radius: 6px; color: var(--muted); font-family: 'Syne', sans-serif;
+    font-weight: 600; font-size: 11px; cursor: pointer; transition: all 0.15s;
+  }
+  .btn-secondary:hover { border-color: var(--text); color: var(--text); }
+
+  /* TABS */
+  .tabs {
+    display: flex; gap: 4px; padding: 20px 40px 0;
+    overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border);
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    padding: 9px 16px; border-radius: 8px 8px 0 0; font-family: 'Syne', sans-serif;
+    font-weight: 600; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+    cursor: pointer; white-space: nowrap; border: 1px solid transparent; border-bottom: none;
+    transition: all 0.2s; background: transparent; color: var(--muted);
+  }
+  .tab:hover { color: var(--text); background: var(--surface2); }
+  .tab.active {
+    background: var(--surface); color: var(--text); border-color: var(--border);
+    border-bottom-color: var(--surface); position: relative; bottom: -1px;
+  }
+
+  main { padding: 32px 40px; max-width: 1200px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* OVERVIEW */
+  .overview-header { margin-bottom: 24px; }
+  .overview-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 28px; margin-bottom: 4px; }
+  .overview-sub { color: var(--muted); font-size: 13px; }
+  .overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(288px,1fr)); gap: 14px; }
+
+  .pillar-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px; cursor: pointer; transition: all 0.2s; position: relative; overflow: hidden;
+  }
+  .pillar-card::before {
+    content:''; position: absolute; top:0; left:0; right:0;
+    height: 3px; border-radius: 12px 12px 0 0;
+  }
+  .pillar-card:hover { border-color: #2e333a; transform: translateY(-2px); }
+  .pillar-card[data-pillar="financial"]::before { background: var(--fin); }
+  .pillar-card[data-pillar="physical"]::before  { background: var(--phys); }
+  .pillar-card[data-pillar="spiritual"]::before { background: var(--spirit); }
+  .pillar-card[data-pillar="emotional"]::before { background: var(--emo); }
+  .pillar-card[data-pillar="mental"]::before    { background: var(--mental); }
+  .pillar-card[data-pillar="social"]::before    { background: var(--social); }
+  .pillar-card[data-pillar="academic"]::before  { background: var(--acad); }
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .card-icon { font-size: 20px; }
+  .card-score { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 26px; }
+  .card-score span { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .card-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .card-desc { font-size: 12px; color: var(--muted); margin-bottom: 14px; line-height: 1.5; }
+  .progress-bar { height: 3px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; transition: width 0.8s ease; }
+
+  /* DETAIL */
+  .detail-header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+  .back-btn {
+    width: 34px; height: 34px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; transition: all 0.15s; flex-shrink: 0;
+  }
+  .back-btn:hover { background: var(--surface2); }
+  .detail-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 24px; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 370px; gap: 22px; align-items: start; }
+
+  .section-label {
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 10px;
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+  }
+
+  /* GOALS */
+  .goals-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+  .goal-item {
+    display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    font-size: 13px; transition: all 0.15s;
+  }
+  .goal-item:hover { border-color: #2e333a; }
+  .goal-check {
+    width: 15px; height: 15px; border-radius: 4px; border: 1px solid var(--border);
+    flex-shrink: 0; margin-top: 3px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 9px; transition: all 0.15s;
+  }
+  .goal-check.done { background: var(--accent); border-color: var(--accent); color: #000; }
+  .goal-text.done { text-decoration: line-through; color: var(--muted); }
+  .saving-badge {
+    font-size: 9px; color: var(--social); font-family: 'Syne', sans-serif;
+    font-weight: 700; letter-spacing: 0.05em; margin-left: auto; flex-shrink: 0;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .saving-badge.visible { opacity: 1; }
+
+  /* LOG */
+  .log-entry-area {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 15px; margin-top: 16px;
+  }
+  .log-entry-area textarea {
+    width: 100%; background: transparent; border: none; outline: none;
+    color: var(--text); font-family: 'DM Sans', sans-serif;
+    font-size: 13px; resize: none; line-height: 1.6; min-height: 76px;
+  }
+  .log-footer {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 8px; border-top: 1px solid var(--border); padding-top: 8px;
+  }
+  .log-footer-meta { font-size: 11px; color: var(--muted); }
+  .log-btn {
+    padding: 7px 14px; background: var(--accent); border: none; border-radius: 6px;
+    color: #000; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 10px;
+    letter-spacing: 0.05em; cursor: pointer; transition: opacity 0.15s;
+  }
+  .log-btn:hover { opacity: 0.85; }
+  .log-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .log-history-item {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 13px; margin-bottom: 6px; font-size: 12px; line-height: 1.55;
+    animation: fadein 0.3s ease;
+  }
+  .log-time { color: var(--muted); font-size: 10px; margin-bottom: 3px; display: flex; align-items: center; gap: 6px; }
+  .notion-badge { font-size: 9px; font-family: 'Syne', sans-serif; font-weight: 700; color: var(--spirit); letter-spacing: 0.05em; }
+
+  /* AI PANEL */
+  .ai-panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    display: flex; flex-direction: column; height: 520px; position: sticky; top: 20px;
+  }
+  .ai-panel-header {
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .ai-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 5px var(--accent); animation: pulse 2s infinite;
+  }
+  .ai-label { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 12px; }
+  .ai-sublabel { font-size: 10px; color: var(--muted); margin-left: auto; }
+  .memory-indicator {
+    font-size: 9px; font-family: 'Syne', sans-serif; font-weight: 700;
+    color: var(--spirit); letter-spacing: 0.05em; margin-left: 4px;
+  }
+  .chat-messages {
+    flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 9px;
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  }
+  .msg {
+    max-width: 92%; font-size: 13px; line-height: 1.55; padding: 10px 12px;
+    border-radius: 10px; animation: fadein 0.3s ease;
+  }
+  @keyframes fadein { from{opacity:0;transform:translateY(5px)} to{opacity:1} }
+  .msg.ai   { background: var(--surface2); border: 1px solid var(--border); align-self: flex-start; }
+  .msg.user { background: var(--accent); color: #000; font-weight: 500; align-self: flex-end; }
+  .typing-indicator { display: flex; gap: 4px; align-items: center; }
+  .typing-indicator span {
+    width: 5px; height: 5px; border-radius: 50%; background: var(--muted); animation: bounce 1.2s infinite;
+  }
+  .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+  .chat-input-area { padding: 10px; border-top: 1px solid var(--border); display: flex; gap: 7px; }
+  .chat-input {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 11px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px;
+    outline: none; resize: none; height: 36px; transition: border-color 0.15s;
+  }
+  .chat-input:focus { border-color: var(--accent); }
+  .chat-send {
+    width: 36px; height: 36px; background: var(--accent); border: none; border-radius: 8px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; transition: opacity 0.15s; flex-shrink: 0;
+  }
+  .chat-send:hover { opacity: 0.85; }
+  .chat-send:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* COURSES */
+  .courses-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px,1fr)); gap: 9px; margin-top: 8px; }
+  .course-card {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 13px; font-size: 13px; cursor: pointer; transition: border-color 0.15s;
+  }
+  .course-card:hover { border-color: var(--acad); }
+  .course-code { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 11px; color: var(--muted); letter-spacing: 0.08em; margin-bottom: 3px; }
+  .course-name { font-weight: 500; color: var(--text); margin-bottom: 8px; }
+  .course-progress { height: 3px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .course-fill { height: 100%; background: var(--acad); border-radius: 99px; }
+
+  @media (max-width: 900px) {
+    .detail-grid { grid-template-columns: 1fr; }
+    header, main { padding: 16px 20px; }
+    .tabs { padding: 14px 20px 0; }
+    .setup-banner { margin: 14px 20px 0; }
+    .ai-panel { position: static; height: 460px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loading">
+  <div class="loading-logo">LIFE <span>OS</span></div>
+  <div class="loading-bar"><div class="loading-fill"></div></div>
+  <div class="loading-text" id="loading-text">Starting up...</div>
+</div>
+
+<header>
+  <div>
+    <div class="logo">LIFE <span>OS</span></div>
+    <div style="font-size:11px;color:var(--muted);margin-top:1px;">Your personal growth system</div>
+  </div>
+  <div class="header-right">
+    <div class="sync-status" id="sync-status">
+      <div class="sync-dot"></div>
+      <span id="sync-label">Initializing</span>
+    </div>
+    <div id="clock"></div>
+  </div>
+</header>
+
+<!-- SETUP BANNER -->
+<div class="setup-banner" id="setup-banner">
+  <div class="setup-icon">🔌</div>
+  <div class="setup-text">
+    <strong>Notion Sync Setup</strong> — Connect Notion to save your logs and chat memory across sessions.
+    <div class="setup-steps">
+      <div class="setup-step"><div class="step-num">1</div>Click "Initialize Notion Databases" — this creates two databases in your Notion workspace.</div>
+      <div class="setup-step"><div class="step-num">2</div>Every log entry and AI conversation is automatically saved to Notion.</div>
+      <div class="setup-step"><div class="step-num">3</div>When you return, all your history loads back instantly.</div>
+    </div>
+    <div class="setup-action">
+      <button class="btn-primary" onclick="initializeNotion()">Initialize Notion Databases</button>
+      <button class="btn-secondary" onclick="dismissSetup()">Skip (no cloud memory)</button>
+    </div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('overview')">Overview</div>
+  <div class="tab" onclick="switchTab('financial')">Financial</div>
+  <div class="tab" onclick="switchTab('physical')">Physical</div>
+  <div class="tab" onclick="switchTab('spiritual')">Spiritual</div>
+  <div class="tab" onclick="switchTab('emotional')">Emotional</div>
+  <div class="tab" onclick="switchTab('mental')">Mental</div>
+  <div class="tab" onclick="switchTab('social')">Social</div>
+  <div class="tab" onclick="switchTab('academic')">Academic</div>
+</div>
+
+<main>
+  <!-- OVERVIEW -->
+  <div class="view active" id="view-overview">
+    <div class="overview-header">
+      <div class="overview-title">Good day, Mira 👋</div>
+      <div class="overview-sub" id="overview-sub">Loading your pillars...</div>
+    </div>
+    <div class="overview-grid" id="overview-grid"></div>
+  </div>
+
+  <!-- FINANCIAL -->
+  <div class="view" id="view-financial">
+    <div class="detail-header">
+      <div class="back-btn" onclick="switchTab('overview')">←</div>
+      <div class="detail-title" style="color:var(--fin)">💰 Financial</div>
+    </div>
+    <div class="detail-grid">
+      <div>
+        <div class="section-label">Goals this semester</div>
+        <ul class="goals-list" id="goals-financial"></ul>
+        <div class="log-entry-area" style="margin-top:18px;">
+          <div class="section-label" style="margin-bottom:6px;">Log something today</div>
+          <textarea placeholder="E.g. Saved ₦2,000 today. Resisted buying data for streaming..." id="log-financial"></textarea>
+          <div class="log-footer">
+            <span class="log-footer-meta" id="log-status-financial"></span>
+            <button class="log-btn" onclick="saveLog('financial')" id="logbtn-financial">Save Entry</button>
+          </div>
+        </div>
+        <div id="log-history-financial" style="margin-top:14px;"></div>
+      </div>
+      <div>
+        <div class="ai-panel">
+          <div class="ai-panel-header">
+            <div class="ai-dot"></div>
+            <div class="ai-label">Finance Coach</div>
+            <span class="memory-indicator" id="mem-financial">● NOTION MEMORY</span>
+            <div class="ai-sublabel">Ask anything</div>
+          </div>
+          <div class="chat-messages" id="chat-financial"></div>
+          <div class="chat-input-area">
+            <textarea class="chat-input" placeholder="Ask about budgeting, saving, income..." id="input-financial" onkeydown="handleKey(event,'financial')"></textarea>
+            <button class="chat-send" onclick="sendChat('financial')" id="send-financial">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHYSICAL -->
+  <div class="view" id="view-physical">
+    <div class="detail-header">
+      <div class="back-btn" onclick="switchTab('overview')">←</div>
+      <div class="detail-title" style="color:var(--phys)">💪 Physical</div>
+    </div>
+    <div class="detail-grid">
+      <div>
+        <div class="section-label">Goals this semester</div>
+        <ul class="goals-list" id="goals-physical"></ul>
+        <div class="log-entry-area" style="margin-top:18px;">
+          <div class="section-label" style="margin-bottom:6px;">Log something today</div>
+          <textarea placeholder="E.g. Did 3 sets of push-ups. Ate beans and egg for protein..." id="log-physical"></textarea>
+          <div class="log-footer">
+            <span class="log-footer-meta" id="log-status-physical"></span>
+            <button class="log-btn" onclick="saveLog('physical')" id="logbtn-physical">Save Entry</button>
+          </div>
+        </div>
+        <div id="log-history-physical" style="margin-top:14px;"></div>
+      </div>
+      <div>
+        <div class="ai-panel">
+          <div class="ai-panel-header">
+            <div class="ai-dot"></div>
+            <div class="ai-label">Fitness Coach</div>
+            <span class="memory-indicator" id="mem-physical">● NOTION MEMORY</span>
+            <div class="ai-sublabel">Ask anything</div>
+          </div>
+          <div class="chat-messages" id="chat-physical"></div>
+          <div class="chat-input-area">
+            <textarea class="chat-input" placeholder="Ask about workouts, nutrition, rest..." id="input-physical" onkeydown="handleKey(event,'physical')"></textarea>
+            <button class="chat-send" onclick="sendChat('physical')" id="send-physical">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SPIRITUAL -->
+  <div class="view" id="view-spiritual">
+    <div class="detail-header">
+      <div class="back-btn" onclick="switchTab('overview')">←</div>
+      <div class="detail-title" style="color:var(--spirit)">🌙 Spiritual</div>
+    </div>
+    <div class="detail-grid">
+      <div>
+        <div class="section-label">Goals this semester</div>
+        <ul class="goals-list" id="goals-spiritual"></ul>
+        <div class="log-entry-area" style="margin-top:18px;">
+          <div class="section-label" style="margin-bottom:6px;">Log something today</div>
+          <textarea placeholder="E.g. Read Quran after Fajr. Reflected on gratitude..." id="log-spiritual"></textarea>
+          <div class="log-footer">
+            <span class="log-footer-meta" id="log-status-spiritual"></span>
+            <button class="log-btn" onclick="saveLog('spiritual')" id="logbtn-spiritual">Save Entry</button>
+          </div>
+        </div>
+        <div id="log-history-spiritual" style="margin-top:14px;"></div>
+      </div>
+      <div>
+        <div class="ai-panel">
+          <div class="ai-panel-header">
+            <div class="ai-dot"></div>
+            <div class="ai-label">Spiritual Companion</div>
+            <span class="memory-indicator" id="mem-spiritual">● NOTION MEMORY</span>
+            <div class="ai-sublabel">Reflect & grow</div>
+          </div>
+          <div class="chat-messages" id="chat-spiritual"></div>
+          <div class="chat-input-area">
+            <textarea class="chat-input" placeholder="Ask about discipline, purpose, faith..." id="input-spiritual" onkeydown="handleKey(event,'spiritual')"></textarea>
+            <button class="chat-send" onclick="sendChat('spiritual')" id="send-spiritual">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EMOTIONAL -->
+  <div class="view" id="view-emotional">
+    <div class="detail-header">
+      <div class="back-btn" onclick="switchTab('overview')">←</div>
+      <div class="detail-title" style="color:var(--emo)">💗 Emotional</div>
+    </div>
+    <div class="detail-grid">
+      <div>
+        <div class="section-label">Goals this semester</div>
+        <ul class="goals-list" id="goals-emotional"></ul>
+        <div class="log-entry-area" style="margin-top:18px;">
+          <div class="section-label" style="margin-bottom:6px;">Journal today</div>
+          <textarea placeholder="How are you feeling? What triggered you? What helped?" id="log-emotional"></textarea>
+          <div class="log-footer">
+            <span class="log-footer-meta" id="log-status-emotional"></span>
+            <button class="log-btn" onclick="saveLog('emotional')" id="logbtn-emotional">Save Entry</button>
+          </div>
+        </div>
+        <div id="log-history-emotional" style="margin-top:14px;"></div>
+      </div>
+      <div>
+        <div class="ai-panel">
+          <div class="ai-panel-header">
+            <div class="ai-dot"></div>
+            <div class="ai-label">Emotional Support</div>
+            <span class="memory-indicator" id="mem-emotional">● NOTION MEMORY</span>
+            <div class="ai-sublabel">Safe space</div>
+          </div>
+          <div class="chat-messages" id="chat-emotional"></div>
+          <div class="chat-input-area">
+            <textarea class="chat-input" placeholder="How are you feeling right now?" id="input-emotional" onkeydown="handleKey(event,'emotional')"></textarea>
+            <button class="chat-send" onclick="sendChat('emotional')" id="send-emotional">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENTAL -->
+  <div class="view" id="view-mental">
+    <div class="detail-header">
+      <div class="back-btn" onclick="switchTab('overview')">←</div>
+      <div class="detail-title" style="color:var(--mental)">🧠 Mental</div>
+    </div>
+    <div class="detail-grid">
+      <div>
+        <div class="section-label">Goals this semester</div>
+        <ul class="goals-list" id="goals-mental"></ul>
+        <div class="log-entry-area" style="margin-top:18px;">
+          <div class="section-label" style="margin-bottom:6px;">Log something today</div>
+          <textarea placeholder="E.g. Read Paul Graham essays. Brain dump done..." id="log-mental"></textarea>
+          <div class="log-footer">
+            <span class="log-footer-meta" id="log-status-mental"></span>
+            <button class="log-btn" onclick="saveLog('mental')" id="logbtn-mental">Save Entry</button>
+          </div>
+        </div>
+        <div id="log-history-mental" style="margin-top:14px;"></div>
+      </div>
+      <div>
+        <div class="ai-panel">
+          <div class="ai-panel-header">
+            <div class="ai-dot"></div>
+            <div class="ai-label">Mental Coach</div>
+            <span class="memory-indicator" id="mem-mental">● NOTION MEMORY</span>
+            <div class="ai-sublabel">Think clearly</div>
+          </div>
+          <div class="chat-messages" id="chat-mental"></div>
+          <div class="chat-input-area">
+            <textarea class="chat-input" placeholder="Ask about focus, clarity, reading, ideas..." id="input-mental" onkeydown="handleKey(event,'mental')"></textarea>
+            <button class="chat-send" onclick="sendChat('mental')" id="send-mental">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SOCIAL -->
+  <div class="view" id="view-social">
+    <div class="detail-header">
+      <div class="back-btn" onclick="switchTab('overview')">←</div>
+      <div class="detail-title" style="color:var(--social)">🤝 Social</div>
+    </div>
+    <div class="detail-grid">
+      <div>
+        <div class="section-label">Goals this semester</div>
+        <ul class="goals-list" id="goals-social"></ul>
+        <div class="log-entry-area" style="margin-top:18px;">
+          <div class="section-label" style="margin-bottom:6px;">Log something today</div>
+          <textarea placeholder="E.g. Had a real conversation. Helped someone today..." id="log-social"></textarea>
+          <div class="log-footer">
+            <span class="log-footer-meta" id="log-status-social"></span>
+            <button class="log-btn" onclick="saveLog('social')" id="logbtn-social">Save Entry</button>
+          </div>
+        </div>
+        <div id="log-history-social" style="margin-top:14px;"></div>
+      </div>
+      <div>
+        <div class="ai-panel">
+          <div class="ai-panel-header">
+            <div class="ai-dot"></div>
+            <div class="ai-label">Social Coach</div>
+            <span class="memory-indicator" id="mem-social">● NOTION MEMORY</span>
+            <div class="ai-sublabel">Build connections</div>
+          </div>
+          <div class="chat-messages" id="chat-social"></div>
+          <div class="chat-input-area">
+            <textarea class="chat-input" placeholder="Ask about relationships, communication..." id="input-social" onkeydown="handleKey(event,'social')"></textarea>
+            <button class="chat-send" onclick="sendChat('social')" id="send-social">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACADEMIC -->
+  <div class="view" id="view-academic">
+    <div class="detail-header">
+      <div class="back-btn" onclick="switchTab('overview')">←</div>
+      <div class="detail-title" style="color:var(--acad)">📚 Academic</div>
+    </div>
+    <div class="detail-grid">
+      <div>
+        <div class="section-label">Active courses</div>
+        <div class="courses-grid" id="courses-grid"></div>
+        <div style="margin-top:18px;">
+          <div class="section-label">Goals this semester</div>
+          <ul class="goals-list" id="goals-academic"></ul>
+        </div>
+        <div class="log-entry-area" style="margin-top:18px;">
+          <div class="section-label" style="margin-bottom:6px;">Study log today</div>
+          <textarea placeholder="E.g. Studied IFS 208 for 2hrs. Understood decision trees..." id="log-academic"></textarea>
+          <div class="log-footer">
+            <span class="log-footer-meta" id="log-status-academic"></span>
+            <button class="log-btn" onclick="saveLog('academic')" id="logbtn-academic">Save Entry</button>
+          </div>
+        </div>
+        <div id="log-history-academic" style="margin-top:14px;"></div>
+      </div>
+      <div>
+        <div class="ai-panel">
+          <div class="ai-panel-header">
+            <div class="ai-dot"></div>
+            <div class="ai-label">Academic Tutor</div>
+            <span class="memory-indicator" id="mem-academic">● NOTION MEMORY</span>
+            <div class="ai-sublabel">Learn anything</div>
+          </div>
+          <div class="chat-messages" id="chat-academic"></div>
+          <div class="chat-input-area">
+            <textarea class="chat-input" placeholder="Ask about any course, concept, or topic..." id="input-academic" onkeydown="handleKey(event,'academic')"></textarea>
+            <button class="chat-send" onclick="sendChat('academic')" id="send-academic">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ─────────────────────────────────────────────
+// ALL API CALLS GO TO /api/chat (Vercel proxy)
+// ─────────────────────────────────────────────
+const API_ENDPOINT = '/api/chat';
+
+async function callAPI(body) {
+  const res = await fetch(API_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+// ─────────────────────────────────────────────
+// PILLAR DEFINITIONS
+// ─────────────────────────────────────────────
+const PILLARS = {
+  financial: {
+    icon:'💰', color:'var(--fin)', label:'Financial',
+    desc:'Budget, savings, income, and smart money habits.',
+    goals:['Build and stick to a monthly budget','Save at least ₦5,000 per month','Find one income stream (freelance or writing)','Reduce unnecessary spending on data and food','Track every expense for 30 days'],
+    systemPrompt:`You are a practical financial coach for a Nigerian university student named Mira at FUTA, studying Information Systems. She is building freelance skills and wants to grow financially. Keep advice grounded in Nigerian naira realities. Be direct, warm, and practical. Avoid generic Western financial advice.`
+  },
+  physical: {
+    icon:'💪', color:'var(--phys)', label:'Physical',
+    desc:'Fitness, nutrition, rest, and body care.',
+    goals:['Build muscle with consistent workouts','Eat enough protein daily (eggs, beans, fish)','Sleep at least 7 hours per night','Stay active daily on campus','Do at least 3 workout sessions per week'],
+    systemPrompt:`You are a fitness and nutrition coach for Mira, a Nigerian university student at FUTA with a muscle-building goal. She has access to locally available Nigerian foods and limited budget. Give practical, affordable advice. Be encouraging and specific.`
+  },
+  spiritual: {
+    icon:'🌙', color:'var(--spirit)', label:'Spiritual',
+    desc:'Faith, reflection, discipline, and purpose.',
+    goals:['Maintain daily prayer/salah consistently','Read Quran with reflection at least 3x weekly','Practice gratitude journaling weekly','Reduce distractions during worship time','Develop a strong personal sense of purpose'],
+    systemPrompt:`You are a spiritual companion for Mira, a Muslim Nigerian university student at FUTA who is growing in her faith. She is also deeply interested in philosophy and purpose. Be thoughtful, non-preachy, and grounded in her experience.`
+  },
+  emotional: {
+    icon:'💗', color:'var(--emo)', label:'Emotional',
+    desc:'Feelings, self-awareness, resilience, and healing.',
+    goals:['Journal consistently at least 4x per week','Name and process emotions instead of suppressing them','Set healthy boundaries with energy-draining people','Build self-compassion when making mistakes','Identify and reduce emotional triggers'],
+    systemPrompt:`You are a compassionate emotional support companion for Mira, a university student navigating academic pressures. Be warm, validating, and grounding. Never dismiss her feelings.`
+  },
+  mental: {
+    icon:'🧠', color:'var(--mental)', label:'Mental',
+    desc:'Focus, clarity, learning, and intellectual growth.',
+    goals:['Do daily brain dumps before publishing anything','Read deeply (Paul Graham, Orwell, James Clear)','Limit social media to deliberate, time-boxed use','Develop one strong idea or essay per week','Build consistent focus habits and reduce context-switching'],
+    systemPrompt:`You are a mental clarity and intellectual development coach for Mira, a Nigerian university student and aspiring writer/thinker. She values deep thinking and is working to build focus habits. Challenge her ideas respectfully when appropriate.`
+  },
+  social: {
+    icon:'🤝', color:'var(--social)', label:'Social',
+    desc:'Relationships, community, communication, and presence.',
+    goals:['Build genuine friendships, not just casual acquaintances','Contribute meaningfully in group settings','Reach out to at least one person intentionally per week','Improve professional communication skills','Learn to enjoy people without losing myself'],
+    systemPrompt:`You are a social coach for Mira, a Nigerian university student growing into her identity. Help her build real connections and communicate better. Be practical and aware of Nigerian campus dynamics.`
+  },
+  academic: {
+    icon:'📚', color:'var(--acad)', label:'Academic',
+    desc:'Courses, understanding, grades, and deep learning.',
+    goals:['Understand every course at a conceptual level, not just to pass','Stay ahead of lectures by at least one week','Build a consistent study schedule and protect it','Ask questions actively during self-study','Connect academic knowledge to real-world applications'],
+    systemPrompt:`You are an academic tutor and learning coach for Mira, an Information Systems student at FUTA. Her courses include IFS 208 (Data Science), DTS 201 (R Programming), and MTS 203 (Linear Algebra). She prefers hands-on examples. Explain clearly and help her connect theory to practice.`
+  }
+};
+
+const COURSES = [
+  { code:'IFS 208', name:'Introduction to Data Science', progress:60 },
+  { code:'DTS 201', name:'R Programming', progress:50 },
+  { code:'MTS 203', name:'Linear Algebra', progress:75 },
+];
+
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+const state = {
+  notionReady: false,
+  notionSkipped: false,
+  dbIds: {},
+  goalStates: {},
+  chatHistories: {},
+  logs: {},
+};
+
+Object.keys(PILLARS).forEach(p => {
+  state.goalStates[p] = PILLARS[p].goals.map(() => false);
+  state.chatHistories[p] = [];
+  state.logs[p] = [];
+});
+
+// ─────────────────────────────────────────────
+// CLOCK
+// ─────────────────────────────────────────────
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleString('en-NG', { weekday:'short', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+}
+updateClock(); setInterval(updateClock, 30000);
+
+// ─────────────────────────────────────────────
+// SYNC STATUS
+// ─────────────────────────────────────────────
+function setSyncStatus(status, label) {
+  const el = document.getElementById('sync-status');
+  el.className = 'sync-status ' + status;
+  document.getElementById('sync-label').textContent = label;
+}
+
+// ─────────────────────────────────────────────
+// LOADING
+// ─────────────────────────────────────────────
+function showLoading() { document.getElementById('loading').classList.remove('hidden'); }
+function hideLoading() { document.getElementById('loading').classList.add('hidden'); }
+function setLoadingText(t) { document.getElementById('loading-text').textContent = t; }
+
+// ─────────────────────────────────────────────
+// NOTION — via Vercel proxy
+// ─────────────────────────────────────────────
+async function callNotion(prompt, systemPrompt) {
+  return await callAPI({
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: 1000,
+    system: systemPrompt || 'You are a Notion assistant. Use the available Notion tools to complete the request. Respond with valid JSON only.',
+    mcp_servers: [{ type:'url', url:'https://mcp.notion.com/mcp', name:'notion' }],
+    messages: [{ role:'user', content: prompt }]
+  });
+}
+
+function extractText(data) {
+  return data.content?.find(c => c.type === 'text')?.text || '';
+}
+
+function extractToolResult(data) {
+  const tr = data.content?.find(c => c.type === 'mcp_tool_result');
+  return tr?.content?.[0]?.text || null;
+}
+
+function parseJSON(text) {
+  try { return JSON.parse(text.replace(/```json|```/g,'').trim()); } catch { return null; }
+}
+
+// ─────────────────────────────────────────────
+// INITIALIZE NOTION
+// ─────────────────────────────────────────────
+async function initializeNotion() {
+  document.getElementById('setup-banner').classList.remove('visible');
+  setSyncStatus('syncing', 'Setting up...');
+  showLoading();
+
+  try {
+    setLoadingText('Finding your Notion workspace...');
+    const searchData = await callNotion(
+      `Search Notion for a page titled "Life OS". If it doesn't exist, create a new top-level page titled "Life OS". Return JSON: {"pageId":"<id>"}`,
+      'You are a Notion assistant. Search or create pages using Notion tools. Return only JSON.'
+    );
+
+    let parentId = null;
+    const searchText = extractText(searchData);
+    const parsed = parseJSON(searchText);
+    if (parsed?.pageId) { parentId = parsed.pageId; }
+    else {
+      const tr = extractToolResult(searchData);
+      if (tr) { const d = parseJSON(tr); parentId = d?.results?.[0]?.id || d?.id; }
+    }
+    if (!parentId) throw new Error('Could not find or create Life OS page in Notion.');
+
+    setLoadingText('Creating Logs database...');
+    const logsData = await callNotion(
+      `Create a Notion database inside page ${parentId} titled "Life OS — Daily Logs". Give it these properties: Title (title type), Pillar (select type), Date (date type), Entry (rich_text type). Return JSON: {"databaseId":"<id>"}`,
+      'You are a Notion assistant. Create a database using Notion tools. Return only JSON.'
+    );
+    let logsDbId = parseJSON(extractText(logsData))?.databaseId;
+    if (!logsDbId) { const tr = extractToolResult(logsData); if(tr) logsDbId = parseJSON(tr)?.id; }
+
+    setLoadingText('Creating Chat Memory database...');
+    const memData = await callNotion(
+      `Create a Notion database inside page ${parentId} titled "Life OS — Chat Memory". Properties: Title (title), Pillar (select), Role (select), Message (rich_text), Timestamp (date). Return JSON: {"databaseId":"<id>"}`,
+      'You are a Notion assistant. Create a database using Notion tools. Return only JSON.'
+    );
+    let memDbId = parseJSON(extractText(memData))?.databaseId;
+    if (!memDbId) { const tr = extractToolResult(memData); if(tr) memDbId = parseJSON(tr)?.id; }
+
+    if (logsDbId) state.dbIds.logs = logsDbId;
+    if (memDbId)  state.dbIds.chatMemory = memDbId;
+
+    localStorage.setItem('lifeOS_dbIds', JSON.stringify(state.dbIds));
+    state.notionReady = true;
+
+    setLoadingText('Loading your saved data...');
+    await loadFromNotion();
+    setSyncStatus('synced', 'Notion connected');
+    renderAll();
+    hideLoading();
+
+  } catch(err) {
+    console.error('Notion init error:', err);
+    setSyncStatus('error', 'Setup failed');
+    hideLoading();
+    document.getElementById('setup-banner').classList.add('visible');
+    alert('Notion setup failed. Make sure Notion is connected in your Claude settings.\n\nError: ' + err.message);
+  }
+}
+
+// ─────────────────────────────────────────────
+// LOAD FROM NOTION
+// ─────────────────────────────────────────────
+async function loadFromNotion() {
+  if (!state.dbIds.logs && !state.dbIds.chatMemory) return;
+  setSyncStatus('syncing', 'Loading data...');
+
+  try {
+    if (state.dbIds.logs) {
+      const data = await callNotion(
+        `Query all pages from Notion database ${state.dbIds.logs} ordered by Date descending. Return JSON array: [{"pillar":"..","entry":"..","date":".."}]`,
+        'You are a Notion assistant. Query the database. Return only a JSON array.'
+      );
+      const arr = parseJSON(extractText(data));
+      if (Array.isArray(arr)) {
+        arr.forEach(item => {
+          const p = item.pillar?.toLowerCase();
+          if (p && state.logs[p]) state.logs[p].push({ text: item.entry, time: item.date, fromNotion: true });
+        });
+      }
+    }
+
+    if (state.dbIds.chatMemory) {
+      const data = await callNotion(
+        `Query all pages from Notion database ${state.dbIds.chatMemory} ordered by Timestamp ascending. Return JSON array: [{"pillar":"..","role":"..","message":".."}]`,
+        'You are a Notion assistant. Query the database. Return only a JSON array.'
+      );
+      const arr = parseJSON(extractText(data));
+      if (Array.isArray(arr)) {
+        arr.forEach(item => {
+          const p = item.pillar?.toLowerCase();
+          if (p && state.chatHistories[p] !== undefined)
+            state.chatHistories[p].push({ role: item.role, content: item.message });
+        });
+      }
+    }
+
+    setSyncStatus('synced', 'Notion synced');
+  } catch(err) {
+    console.error('Load error:', err);
+    setSyncStatus('error', 'Load failed');
+  }
+}
+
+// ─────────────────────────────────────────────
+// SAVE LOG TO NOTION
+// ─────────────────────────────────────────────
+async function saveLogToNotion(pillar, text) {
+  if (!state.notionReady || !state.dbIds.logs) return false;
+  try {
+    await callNotion(
+      `Create a page in Notion database ${state.dbIds.logs}. Properties: Title="${pillar} ${new Date().toISOString()}", Pillar="${pillar}", Date="${new Date().toISOString()}", Entry="${text.replace(/"/g,"'").slice(0,900)}"`,
+      'You are a Notion assistant. Create a database entry silently.'
+    );
+    return true;
+  } catch { return false; }
+}
+
+// ─────────────────────────────────────────────
+// SAVE CHAT TO NOTION
+// ─────────────────────────────────────────────
+async function saveChatToNotion(pillar, role, content) {
+  if (!state.notionReady || !state.dbIds.chatMemory) return;
+  try {
+    await callNotion(
+      `Create a page in Notion database ${state.dbIds.chatMemory}. Properties: Title="${pillar} ${role} ${Date.now()}", Pillar="${pillar}", Role="${role}", Message="${content.replace(/"/g,"'").slice(0,900)}", Timestamp="${new Date().toISOString()}"`,
+      'You are a Notion assistant. Create a database entry silently.'
+    );
+  } catch {}
+}
+
+// ─────────────────────────────────────────────
+// DISMISS SETUP
+// ─────────────────────────────────────────────
+function dismissSetup() {
+  document.getElementById('setup-banner').classList.remove('visible');
+  state.notionSkipped = true;
+  setSyncStatus('error', 'No cloud memory');
+  document.querySelectorAll('.memory-indicator').forEach(el => {
+    el.textContent = '○ LOCAL ONLY';
+    el.style.color = 'var(--muted)';
+  });
+}
+
+// ─────────────────────────────────────────────
+// TABS
+// ─────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  const order = ['overview','financial','physical','spiritual','emotional','mental','social','academic'];
+  document.querySelectorAll('.tab')[order.indexOf(name)].classList.add('active');
+  if (name !== 'overview') {
+    renderGoals(name); renderChatHistory(name); renderLogHistory(name);
+    if (name === 'academic') renderCourses();
+  }
+}
+
+// ─────────────────────────────────────────────
+// OVERVIEW
+// ─────────────────────────────────────────────
+function renderOverview() {
+  const grid = document.getElementById('overview-grid');
+  grid.innerHTML = '';
+  const done = Object.values(state.goalStates).flat().filter(Boolean).length;
+  const total = Object.values(state.goalStates).flat().length;
+  document.getElementById('overview-sub').textContent = `${done} of ${total} goals completed across all pillars.`;
+  Object.entries(PILLARS).forEach(([key, p]) => {
+    const completed = state.goalStates[key].filter(Boolean).length;
+    const pct = Math.round((completed / p.goals.length) * 100);
+    const card = document.createElement('div');
+    card.className = 'pillar-card';
+    card.setAttribute('data-pillar', key);
+    card.onclick = () => switchTab(key);
+    card.innerHTML = `
+      <div class="card-header"><span class="card-icon">${p.icon}</span><span class="card-score">${completed}<span>/${p.goals.length}</span></span></div>
+      <div class="card-title">${p.label}</div>
+      <div class="card-desc">${p.desc}</div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${p.color};"></div></div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+// ─────────────────────────────────────────────
+// GOALS
+// ─────────────────────────────────────────────
+function renderGoals(pillar) {
+  const list = document.getElementById('goals-' + pillar);
+  if (!list) return;
+  list.innerHTML = '';
+  PILLARS[pillar].goals.forEach((g, i) => {
+    const done = state.goalStates[pillar][i];
+    const li = document.createElement('li');
+    li.className = 'goal-item';
+    li.innerHTML = `
+      <div class="goal-check ${done?'done':''}" onclick="toggleGoal('${pillar}',${i})">${done?'✓':''}</div>
+      <span class="goal-text ${done?'done':''}">${g}</span>
+      <span class="saving-badge" id="badge-${pillar}-${i}">SAVED</span>
+    `;
+    list.appendChild(li);
+  });
+}
+
+function toggleGoal(pillar, i) {
+  state.goalStates[pillar][i] = !state.goalStates[pillar][i];
+  renderGoals(pillar); renderOverview();
+  const badge = document.getElementById(`badge-${pillar}-${i}`);
+  if (badge) { badge.classList.add('visible'); setTimeout(() => badge.classList.remove('visible'), 1500); }
+}
+
+// ─────────────────────────────────────────────
+// COURSES
+// ─────────────────────────────────────────────
+function renderCourses() {
+  const grid = document.getElementById('courses-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  COURSES.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'course-card';
+    div.innerHTML = `
+      <div class="course-code">${c.code}</div>
+      <div class="course-name">${c.name}</div>
+      <div class="course-progress"><div class="course-fill" style="width:${c.progress}%"></div></div>
+      <div style="font-size:10px;color:var(--muted);margin-top:4px;">${c.progress}% studied</div>
+    `;
+    div.onclick = () => {
+      const inp = document.getElementById('input-academic');
+      inp.value = `Explain the key concepts in ${c.name} (${c.code}) and give me a focused study plan.`;
+      inp.focus();
+    };
+    grid.appendChild(div);
+  });
+}
+
+// ─────────────────────────────────────────────
+// LOGS
+// ─────────────────────────────────────────────
+async function saveLog(pillar) {
+  const ta = document.getElementById('log-' + pillar);
+  const btn = document.getElementById('logbtn-' + pillar);
+  const status = document.getElementById('log-status-' + pillar);
+  const text = ta.value.trim();
+  if (!text) return;
+
+  btn.disabled = true; btn.textContent = 'Saving...';
+  const entry = {
+    text, fromNotion: false,
+    time: new Date().toLocaleString('en-NG', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' })
+  };
+
+  if (state.notionReady && state.dbIds.logs) {
+    setSyncStatus('syncing', 'Saving to Notion...');
+    const ok = await saveLogToNotion(pillar, text);
+    if (ok) { entry.fromNotion = true; setSyncStatus('synced', 'Saved'); status.textContent = '✓ Saved to Notion'; }
+    else     { setSyncStatus('error', 'Save failed'); status.textContent = '⚠ Notion save failed'; }
+  } else {
+    status.textContent = state.notionSkipped ? '(local only)' : '';
+  }
+
+  state.logs[pillar].unshift(entry);
+  ta.value = ''; btn.disabled = false; btn.textContent = 'Save Entry';
+  renderLogHistory(pillar);
+}
+
+function renderLogHistory(pillar) {
+  const el = document.getElementById('log-history-' + pillar);
+  if (!el) return;
+  if (!state.logs[pillar].length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="section-label" style="margin-bottom:8px;">Recent entries</div>` +
+    state.logs[pillar].slice(0,5).map(e => `
+      <div class="log-history-item">
+        <div class="log-time">${e.time}${e.fromNotion ? '<span class="notion-badge">● NOTION</span>' : ''}</div>
+        <div>${e.text}</div>
+      </div>
+    `).join('');
+}
+
+// ─────────────────────────────────────────────
+// CHAT
+// ─────────────────────────────────────────────
+function renderChatHistory(pillar) {
+  const container = document.getElementById('chat-' + pillar);
+  if (!container) return;
+  container.innerHTML = '';
+  if (!state.chatHistories[pillar].length) {
+    addMsgEl(container, 'ai', getGreeting(pillar));
+  } else {
+    state.chatHistories[pillar].forEach(m => addMsgEl(container, m.role === 'user' ? 'user' : 'ai', m.content));
+  }
+}
+
+const GREETINGS = {
+  financial: "Hi Mira! I'm your finance coach. Past conversations are saved in Notion so I remember your journey. What's on your mind financially?",
+  physical:  "Hey! Your fitness history is stored in Notion. I remember where you left off. What are we working on today?",
+  spiritual: "Peace be upon you. Our past reflections are saved in Notion. What's on your heart today?",
+  emotional: "Hey, this is a safe space. Everything you share is private in your Notion. How are you feeling right now?",
+  mental:    "Let's sharpen that mind. Our past sessions are in Notion. What do you want to work on today?",
+  social:    "Social skills are a superpower. Our conversation history is stored in Notion. What's going on?",
+  academic:  "Hi Mira! I know your FUTA courses well, and our past study sessions are in Notion. What do you want to tackle today?",
+};
+function getGreeting(p) { return GREETINGS[p]; }
+
+function handleKey(e, pillar) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(pillar); }
+}
+
+async function sendChat(pillar) {
+  const input   = document.getElementById('input-' + pillar);
+  const sendBtn = document.getElementById('send-' + pillar);
+  const text    = input.value.trim();
+  if (!text) return;
+
+  input.value = ''; sendBtn.disabled = true;
+  const container = document.getElementById('chat-' + pillar);
+  if (!state.chatHistories[pillar].length) container.innerHTML = '';
+
+  state.chatHistories[pillar].push({ role:'user', content: text });
+  addMsgEl(container, 'user', text);
+  if (state.notionReady) saveChatToNotion(pillar, 'user', text);
+
+  const typingEl = document.createElement('div');
+  typingEl.className = 'msg ai';
+  typingEl.innerHTML = '<div class="typing-indicator"><span></span><span></span><span></span></div>';
+  container.appendChild(typingEl);
+  container.scrollTop = container.scrollHeight;
+
+  try {
+    const data = await callAPI({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      system: PILLARS[pillar].systemPrompt + '\n\nYou have full memory of past conversations with Mira loaded from Notion. Reference relevant past context naturally when it helps provide continuity.',
+      messages: state.chatHistories[pillar].map(m => ({ role: m.role, content: m.content }))
+    });
+
+    const reply = data.content?.[0]?.text || 'Something went wrong. Please try again.';
+    state.chatHistories[pillar].push({ role:'assistant', content: reply });
+    container.removeChild(typingEl);
+    addMsgEl(container, 'ai', reply);
+    if (state.notionReady) saveChatToNotion(pillar, 'assistant', reply);
+    if (state.notionReady) setSyncStatus('synced', 'Notion synced');
+
+  } catch(err) {
+    container.removeChild(typingEl);
+    addMsgEl(container, 'ai', 'Connection error. Please check your network and try again.');
+  }
+
+  sendBtn.disabled = false;
+  container.scrollTop = container.scrollHeight;
+}
+
+function addMsgEl(container, role, content) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + (role === 'user' ? 'user' : 'ai');
+  div.textContent = content;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+// ─────────────────────────────────────────────
+// RENDER ALL + BOOT
+// ─────────────────────────────────────────────
+function renderAll() {
+  renderOverview();
+  Object.keys(PILLARS).forEach(p => renderLogHistory(p));
+}
+
+async function boot() {
+  setSyncStatus('syncing', 'Checking Notion...');
+  const saved = localStorage.getItem('lifeOS_dbIds');
+  if (saved) {
+    try {
+      const ids = JSON.parse(saved);
+      if (ids.logs || ids.chatMemory) {
+        state.dbIds = ids; state.notionReady = true;
+        setLoadingText('Reconnecting to Notion...');
+        await loadFromNotion();
+        setSyncStatus('synced', 'Notion connected');
+        renderAll(); hideLoading(); return;
+      }
+    } catch {}
+  }
+  renderAll(); hideLoading();
+  setSyncStatus('error', 'Not connected');
+  document.getElementById('setup-banner').classList.add('visible');
+}
+
+boot();
+</script>
+</body>
+</html>
